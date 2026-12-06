@@ -68,6 +68,9 @@ func toQlogCapsule(c capsule, raw qlog.RawInfo) qlog.Capsule {
 		return qlog.Capsule{Capsule: qlog.DNSAssignCapsule{DNSConfigurations: configurations, Raw: raw}}
 	case *pref64Capsule:
 		return qlog.Capsule{Capsule: qlog.PREF64Capsule{Prefixes: slices.Clone(c.Prefixes), Raw: raw}}
+	case *customCapsule:
+		// an extension capsule: connect-ip-go knows only its type
+		return qlog.Capsule{Capsule: qlog.UnknownCapsule{Type: uint64(c.Type), Raw: raw}}
 	}
 	// This shouldn't happen, since all capsule types are handled above.
 	// The zero value is encoded as null, which is still valid JSON.

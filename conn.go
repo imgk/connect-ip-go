@@ -88,6 +88,7 @@ type Conn struct {
 	availableRouteUpdates   chan []IPRoute
 	dnsConfigurationUpdates chan []DNSConfiguration
 	pref64Updates           chan []netip.Prefix
+	customCapsules          chan Capsule // extension capsules of accepted types (extension.go)
 
 	mu                   sync.Mutex
 	queuedWrites         []streamWrite
@@ -96,6 +97,7 @@ type Conn struct {
 	assignedAddresses    []netip.Prefix // IP prefixes that the peer assigned to us
 	peerRoutes           []IPRoute      // IP routes that the peer advertised to us
 	lastAddressRequestID AddressRequestID
+	acceptedCapsules     map[http3.CapsuleType]bool // extension capsule types delivered (extension.go)
 
 	ctx       context.Context // canceled when the connection is closed, with a *CloseError as the cause
 	ctxCancel context.CancelCauseFunc
@@ -122,6 +124,7 @@ func newProxiedConn(str http3Stream, closeConn func() error) *Conn {
 		availableRouteUpdates:   make(chan []IPRoute, 1),
 		dnsConfigurationUpdates: make(chan []DNSConfiguration, 1),
 		pref64Updates:           make(chan []netip.Prefix, 1),
+		customCapsules:          make(chan Capsule, maxQueuedCapsules),
 		ctx:                     ctx,
 		ctxCancel:               ctxCancel,
 	}
@@ -467,7 +470,12 @@ func (c *Conn) readFromStream() error {
 			return err
 		}
 		payloadLen := cr.Remaining()
-		capsule, err := parseCapsule(t, cr)
+		var capsule capsule
+		if !builtinCapsuleType(t) && c.accepts(t) {
+			capsule, err = parseCustomCapsule(t, payloadLen, cr)
+		} else {
+			capsule, err = parseCapsule(t, cr)
+		}
 		if err != nil {
 			return err
 		}
@@ -511,6 +519,12 @@ func (c *Conn) readFromStream() error {
 			queueLatest(c.dnsConfigurationUpdates, capsule.DNSConfigurations)
 		case *pref64Capsule:
 			queueLatest(c.pref64Updates, capsule.Prefixes)
+		case *customCapsule:
+			select {
+			case c.customCapsules <- capsule.Capsule:
+			default:
+				return errors.New("connect-ip: extension capsule queue full")
+			}
 		}
 	}
 }

@@ -1,3 +1,11 @@
+> **This is CorrectIP's fork of [quic-go/connect-ip-go](https://github.com/quic-go/connect-ip-go).**
+> The branch `correctip` is an upstream release plus extension capsules
+> (`extension.go`): `Conn.SendCapsule`, `Conn.AcceptCapsules` and
+> `Conn.ReceiveCapsule` send and receive capsules of types connect-ip-go
+> does not process itself (payloads up to 64 KiB; other unknown types are
+> still skipped, as RFC 9297 requires). Upstream releases are merged into
+> the branch, never rebased. `main` mirrors upstream.
+
 # Proxying IP over HTTP 
 
 [![PkgGoDev](https://pkg.go.dev/badge/github.com/quic-go/connect-ip-go)](https://pkg.go.dev/github.com/quic-go/connect-ip-go)
